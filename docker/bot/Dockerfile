@@ -7,7 +7,7 @@ COPY composer.json composer.lock /code/
 # install deps(without generating autoloader)
 RUN composer install --no-scripts --no-autoloader --ignore-platform-reqs
 
-FROM php:8.5.12-bookworm
+FROM php:8.6.1-bookworm
 
 COPY --from=composer-cache /usr/bin/composer /usr/bin/composer
 
