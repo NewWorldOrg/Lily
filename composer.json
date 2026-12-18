@@ -14,7 +14,7 @@
         "ext-zlib": "*",
         "darkaonline/l5-swagger": "^11.2",
         "fyui001/courage": "^2.0",
-        "guzzlehttp/guzzle": "^7.9",
+        "guzzlehttp/guzzle": "^8.0",
         "jeroennoten/laravel-adminlte": "^3.16",
         "kyslik/column-sortable": "dev-master",
         "laravel/framework": "^13.0",
