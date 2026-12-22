@@ -1,7 +1,7 @@
-FROM composer:2.10.3 AS composer-base
+FROM composer:2.11.4 AS composer-base
 
 ## base: FrankenPHP 1.13.2 + PHP 8.5.12 (ZTS) + extensions
-FROM dunglas/frankenphp:1.13.2-php8.5.12-bookworm AS base
+FROM dunglas/frankenphp:1.13.5-php8.5.12-bookworm AS base
 
 COPY --from=composer-base /usr/bin/composer /usr/bin/composer
 
