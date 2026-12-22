@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8283fafc4638a8debe3e8f750ab69f57",
+    "content-hash": "79ca77b1f708254d99fffbc8d353a76b",
     "packages": [
         {
             "name": "almasaeed2010/adminlte",
@@ -187,32 +187,32 @@
         },
         {
             "name": "darkaonline/l5-swagger",
-            "version": "11.4.1",
+            "version": "12.0.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/DarkaOnLine/L5-Swagger.git",
-                "reference": "b07b8921062260dee710de88ee1c0aff6ceac1ae"
+                "reference": "94f83f79be6cc6f5618eba795de378e97a8cfd10"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/DarkaOnLine/L5-Swagger/zipball/b07b8921062260dee710de88ee1c0aff6ceac1ae",
-                "reference": "b07b8921062260dee710de88ee1c0aff6ceac1ae",
+                "url": "https://api.github.com/repos/DarkaOnLine/L5-Swagger/zipball/94f83f79be6cc6f5618eba795de378e97a8cfd10",
+                "reference": "94f83f79be6cc6f5618eba795de378e97a8cfd10",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "laravel/framework": "^13.0 || ^12.1 || ^11.44",
-                "php": "^8.2",
-                "swagger-api/swagger-ui": ">=5.18.3",
-                "symfony/yaml": "^5.0 || ^6.0 || ^7.0 || ^8.0",
-                "zircote/swagger-php": "^6.12 || ^7.0"
+                "laravel/framework": "^13.0 || ^12.1",
+                "php": "^8.3",
+                "swagger-api/swagger-ui": "^5.29",
+                "symfony/yaml": "^7.2 || ^8.0",
+                "zircote/swagger-php": "^7.5"
             },
             "require-dev": {
                 "mockery/mockery": "1.*",
-                "orchestra/testbench": "^11.0 || ^10.0 || ^9.0 || ^8.0 || 7.* || ^6.15 || 5.*",
+                "orchestra/testbench": "^11.0 || ^10.0",
                 "php-coveralls/php-coveralls": "^2.0",
                 "phpstan/phpstan": "^2.1",
-                "phpunit/phpunit": "^11.0 || ^12.0 || ^13.4"
+                "phpunit/phpunit": "^11.5 || ^12.5 || ^13.4"
             },
             "type": "library",
             "extra": {
@@ -255,7 +255,7 @@
             ],
             "support": {
                 "issues": "https://github.com/DarkaOnLine/L5-Swagger/issues",
-                "source": "https://github.com/DarkaOnLine/L5-Swagger/tree/11.4.1"
+                "source": "https://github.com/DarkaOnLine/L5-Swagger/tree/12.0.1"
             },
             "funding": [
                 {
@@ -263,8 +263,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-19T07:05:47+00:00",
-            "published-time": "2026-11-19T07:08:56+00:00"
+            "time": "2026-11-28T08:10:45+00:00",
+            "published-time": "2026-11-28T08:11:15+00:00"
         },
         {
             "name": "dflydev/dot-access-data",
@@ -4043,32 +4043,33 @@
         },
         {
             "name": "radebatz/type-info-extras",
-            "version": "1.0.10",
+            "version": "1.1.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/DerManoMann/type-info-extras.git",
-                "reference": "1e71149dee7bf45f5cf208eb3c6c74d45a13d395"
+                "reference": "3d7a13334c95fe743bc37ba36840274a1e2b698b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/DerManoMann/type-info-extras/zipball/1e71149dee7bf45f5cf208eb3c6c74d45a13d395",
-                "reference": "1e71149dee7bf45f5cf208eb3c6c74d45a13d395",
+                "url": "https://api.github.com/repos/DerManoMann/type-info-extras/zipball/3d7a13334c95fe743bc37ba36840274a1e2b698b",
+                "reference": "3d7a13334c95fe743bc37ba36840274a1e2b698b",
                 "shasum": ""
             },
             "require": {
                 "php": ">=8.2",
                 "phpstan/phpdoc-parser": "^2.0",
-                "symfony/type-info": "^7.3.8 || ^7.4.1 || ^8.0 || ^8.1-@dev"
+                "symfony/type-info": "^7.3.8 || ^7.4.1 || >=8.0 <8.3@dev"
             },
             "require-dev": {
                 "friendsofphp/php-cs-fixer": "^3.70",
                 "phpstan/phpstan": "^2.1",
-                "phpunit/phpunit": "^11.0"
+                "phpunit/phpunit": "^11.0",
+                "rector/rector": "^2.0"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-master": "1.x-dev"
+                    "dev-main": "1.x-dev"
                 }
             },
             "autoload": {
@@ -4099,10 +4100,10 @@
             ],
             "support": {
                 "issues": "https://github.com/DerManoMann/type-info-extras/issues",
-                "source": "https://github.com/DerManoMann/type-info-extras/tree/1.0.10"
+                "source": "https://github.com/DerManoMann/type-info-extras/tree/1.1.2"
             },
-            "time": "2026-10-14T00:51:19+00:00",
-            "published-time": "2026-10-14T00:58:48+00:00"
+            "time": "2026-12-11T02:28:58+00:00",
+            "published-time": "2026-12-11T02:29:08+00:00"
         },
         {
             "name": "ralouphie/getallheaders",
@@ -8649,38 +8650,40 @@
         },
         {
             "name": "zircote/swagger-php",
-            "version": "6.18.0",
+            "version": "7.15.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/zircote/swagger-php.git",
-                "reference": "c93b7430193dc461602a2a3f4f6a0791a3a0608a"
+                "reference": "5b992ac2d50e32bb103b8e695b45d4fac67c020c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/zircote/swagger-php/zipball/c93b7430193dc461602a2a3f4f6a0791a3a0608a",
-                "reference": "c93b7430193dc461602a2a3f4f6a0791a3a0608a",
+                "url": "https://api.github.com/repos/zircote/swagger-php/zipball/5b992ac2d50e32bb103b8e695b45d4fac67c020c",
+                "reference": "5b992ac2d50e32bb103b8e695b45d4fac67c020c",
                 "shasum": ""
             },
             "require": {
-                "nikic/php-parser": "^4.19 || ^5.0",
+                "nikic/php-parser": "^5.0",
                 "php": ">=8.2",
                 "phpstan/phpdoc-parser": "^2.0",
                 "psr/log": "^1.1 || ^2.0 || ^3.0",
-                "radebatz/type-info-extras": "^1.0.2",
-                "symfony/console": "^6.4 || ^7.0 || ^8.0",
+                "radebatz/type-info-extras": "^1.1",
+                "symfony/console": "^5.4 || ^6.4 || ^7.0 || ^8.0",
                 "symfony/deprecation-contracts": "^2 || ^3",
-                "symfony/finder": "^5.0 || ^6.0 || ^7.0 || ^8.0",
-                "symfony/yaml": "^5.4 || ^6.0 || ^7.0 || ^8.0"
+                "symfony/finder": "^5.4 || ^6.4 || ^7.0 || ^8.0",
+                "symfony/yaml": "^5.4 || ^6.4 || ^7.0 || ^8.0"
             },
             "conflict": {
-                "symfony/process": ">=6, <6.4.14"
+                "symfony/console": "<5.4.35",
+                "symfony/string": "<5.4.41"
             },
             "require-dev": {
                 "doctrine/annotations": "^2.0",
-                "friendsofphp/php-cs-fixer": "3.95.27",
-                "phpstan/phpstan": "2.3.1",
+                "friendsofphp/php-cs-fixer": "3.95.32",
+                "phpbench/phpbench": "^1.7",
+                "phpstan/phpstan": "2.3.7",
                 "phpunit/phpunit": "^11.5 || >=12.5.22",
-                "rector/rector": "2.7.0"
+                "rector/rector": "2.9.2"
             },
             "bin": [
                 "bin/openapi"
@@ -8688,7 +8691,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-master": "6.x-dev"
+                    "dev-master": "7.x-dev"
                 }
             },
             "autoload": {
@@ -8727,7 +8730,7 @@
             ],
             "support": {
                 "issues": "https://github.com/zircote/swagger-php/issues",
-                "source": "https://github.com/zircote/swagger-php/tree/6.18.0"
+                "source": "https://github.com/zircote/swagger-php/tree/7.15.0"
             },
             "funding": [
                 {
@@ -8735,8 +8738,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-10-20T22:51:12+00:00",
-            "published-time": "2026-10-20T22:57:15+00:00"
+            "time": "2026-12-07T02:19:49+00:00",
+            "published-time": "2026-12-07T02:29:58+00:00"
         }
     ],
     "packages-dev": [
