@@ -1,5 +1,5 @@
 ## composer
-FROM composer:2.10.3 AS composer-cache
+FROM composer:2.11.4 AS composer-cache
 WORKDIR /code
 # copy only composer files for caching
 COPY composer.json composer.lock /code/
