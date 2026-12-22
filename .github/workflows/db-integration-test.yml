@@ -31,10 +31,10 @@ jobs:
       DB_PASSWORD: root
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: cache vendor
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ./vendor
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
