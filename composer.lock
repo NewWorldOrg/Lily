@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "79ca77b1f708254d99fffbc8d353a76b",
+    "content-hash": "90983f95aa9653b8783e0124cbee5226",
     "packages": [
         {
             "name": "almasaeed2010/adminlte",
-            "version": "v3.2.0",
+            "version": "v4.10.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ColorlibHQ/AdminLTE.git",
-                "reference": "bd4d9c72931f1dd28601b6bfb387554a381ad540"
+                "reference": "4ccd11ecb2b2994d953f7bffd435197a6477985d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ColorlibHQ/AdminLTE/zipball/bd4d9c72931f1dd28601b6bfb387554a381ad540",
-                "reference": "bd4d9c72931f1dd28601b6bfb387554a381ad540",
+                "url": "https://api.github.com/repos/ColorlibHQ/AdminLTE/zipball/4ccd11ecb2b2994d953f7bffd435197a6477985d",
+                "reference": "4ccd11ecb2b2994d953f7bffd435197a6477985d",
                 "shasum": ""
             },
             "type": "library",
@@ -45,9 +45,20 @@
             ],
             "support": {
                 "issues": "https://github.com/ColorlibHQ/AdminLTE/issues",
-                "source": "https://github.com/ColorlibHQ/AdminLTE/tree/v3.2.0"
+                "source": "https://github.com/ColorlibHQ/AdminLTE/tree/v4.10.5"
             },
-            "time": "2022-02-07T20:33:09+00:00"
+            "funding": [
+                {
+                    "url": "https://www.paypal.me/daniel007in",
+                    "type": "custom"
+                },
+                {
+                    "url": "https://github.com/danny007in",
+                    "type": "github"
+                }
+            ],
+            "time": "2026-12-08T13:27:45+00:00",
+            "published-time": "2026-12-08T13:32:30+00:00"
         },
         {
             "name": "brick/math",
@@ -1601,26 +1612,28 @@
         },
         {
             "name": "jeroennoten/laravel-adminlte",
-            "version": "v3.16.0",
+            "version": "v4.1.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/jeroennoten/Laravel-AdminLTE.git",
-                "reference": "dc92e92a9c8ac7443a82c97310e347ad62d971e4"
+                "reference": "4c5b1a58065bbbe5aa84f962bc3507521b77d740"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/jeroennoten/Laravel-AdminLTE/zipball/dc92e92a9c8ac7443a82c97310e347ad62d971e4",
-                "reference": "dc92e92a9c8ac7443a82c97310e347ad62d971e4",
+                "url": "https://api.github.com/repos/jeroennoten/Laravel-AdminLTE/zipball/4c5b1a58065bbbe5aa84f962bc3507521b77d740",
+                "reference": "4c5b1a58065bbbe5aa84f962bc3507521b77d740",
                 "shasum": ""
             },
             "require": {
-                "almasaeed2010/adminlte": "3.2.*",
-                "laravel/framework": ">=8.0",
-                "php": ">=7.3"
+                "almasaeed2010/adminlte": "^4.10",
+                "laravel/framework": "^12.0|^13.0",
+                "php": "^8.2"
             },
             "require-dev": {
-                "orchestra/testbench": ">=6.0",
-                "phpunit/phpunit": ">=9.1"
+                "larastan/larastan": "^3.0",
+                "laravel/ui": "^4.6",
+                "orchestra/testbench": "^10.0|^11.0",
+                "phpunit/phpunit": "^11.0|^12.0"
             },
             "type": "library",
             "extra": {
@@ -1642,21 +1655,38 @@
             "authors": [
                 {
                     "name": "Jeroen Noten",
-                    "email": "jeroennoten@me.com"
+                    "email": "jeroennoten@me.com",
+                    "role": "Creator"
+                },
+                {
+                    "name": "Diego Smania",
+                    "email": "diego.smania@gmail.com",
+                    "role": "Maintainer"
+                },
+                {
+                    "name": "Florian Ressel",
+                    "email": "florian@genxtreme.de",
+                    "role": "Maintainer"
                 }
             ],
-            "description": "Easy AdminLTE integration with Laravel",
+            "description": "Easy AdminLTE v4 integration with Laravel",
+            "homepage": "https://jeroennoten.github.io/Laravel-AdminLTE",
             "keywords": [
                 "AdminLTE",
                 "admin",
                 "administrator",
+                "blade",
+                "bootstrap5",
+                "dashboard",
                 "laravel"
             ],
             "support": {
+                "docs": "https://jeroennoten.github.io/Laravel-AdminLTE",
                 "issues": "https://github.com/jeroennoten/Laravel-AdminLTE/issues",
-                "source": "https://github.com/jeroennoten/Laravel-AdminLTE/tree/v3.16.0"
+                "source": "https://github.com/jeroennoten/Laravel-AdminLTE"
             },
-            "time": "2026-04-30T07:28:25+00:00"
+            "time": "2026-12-20T20:29:44+00:00",
+            "published-time": "2026-12-20T20:30:53+00:00"
         },
         {
             "name": "kyslik/column-sortable",

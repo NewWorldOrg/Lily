@@ -15,7 +15,7 @@
         "darkaonline/l5-swagger": "^12.0",
         "fyui001/courage": "^2.0",
         "guzzlehttp/guzzle": "^7.9",
-        "jeroennoten/laravel-adminlte": "^3.16",
+        "jeroennoten/laravel-adminlte": "^4.0",
         "kyslik/column-sortable": "dev-master",
         "laravel/framework": "^13.0",
         "laravel/sanctum": "^4.3",
