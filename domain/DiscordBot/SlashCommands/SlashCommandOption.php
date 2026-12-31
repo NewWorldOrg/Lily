@@ -13,11 +13,15 @@ enum SlashCommandOption: string
     case MEDICATION_DATE = '日時';
     case NOTE = 'メモ';
     case DRUG_NAME = '名前';
+    case COUNT = '件数';
 
     public const int MAX_CHOICE_COUNT = 25;
     public const int MAX_CHOICE_LENGTH = 100;
     public const float MAX_AMOUNT = 99999999.0;
     public const int MAX_NOTE_LENGTH = 500;
+    public const int MIN_HISTORY_COUNT = 1;
+    public const int MAX_HISTORY_COUNT = 20;
+    public const int DEFAULT_HISTORY_COUNT = 5;
 
     public function getName(): RawString
     {
@@ -32,6 +36,7 @@ enum SlashCommandOption: string
             self::MEDICATION_DATE => new Description('飲んだ日時(省略すると今)。例: 2026-12-31 08:30、08:30、yesterday 22:00'),
             self::NOTE => new Description('履歴に残すメモ'),
             self::DRUG_NAME => new Description('登録する薬の名前'),
+            self::COUNT => new Description('出す件数(1 から 20。省略すると 5)'),
         };
     }
 
@@ -39,6 +44,7 @@ enum SlashCommandOption: string
     {
         return match ($this) {
             self::AMOUNT => SlashCommandOptionType::NUMBER,
+            self::COUNT => SlashCommandOptionType::INTEGER,
             default => SlashCommandOptionType::STRING,
         };
     }
@@ -60,6 +66,7 @@ enum SlashCommandOption: string
     {
         return match ($this) {
             self::AMOUNT => 0.0,
+            self::COUNT => (float)self::MIN_HISTORY_COUNT,
             default => null,
         };
     }
@@ -68,6 +75,7 @@ enum SlashCommandOption: string
     {
         return match ($this) {
             self::AMOUNT => self::MAX_AMOUNT,
+            self::COUNT => (float)self::MAX_HISTORY_COUNT,
             default => null,
         };
     }

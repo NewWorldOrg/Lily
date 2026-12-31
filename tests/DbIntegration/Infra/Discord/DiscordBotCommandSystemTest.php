@@ -16,6 +16,8 @@ use Domain\DiscordBot\CommandArgument\MedicationCommandArgument;
 use Domain\DiscordBot\CommandArgument\RegisterDrugCommandArgument;
 use Domain\DiscordBot\MedicationCommandException;
 use Domain\DiscordBot\MedicationCommandFailure;
+use Domain\DiscordBot\MedicationCommandResult;
+use Domain\DiscordBot\MedicationHistoryEntry;
 use Domain\DiscordBot\SlashCommands\SlashCommandOption;
 use Domain\Drug\Drug;
 use Domain\Drug\DrugName;
@@ -38,6 +40,7 @@ use function React\Promise\resolve;
 class DiscordBotCommandSystemTest extends DbIntegrationTestCase
 {
     private const USER_ID = 1001;
+    private const OTHER_USER_ID = 2002;
     private const SEEDED_DRUG_NAME = 'ゾルピデム';
 
     private DiscordBotCommandSystem $discordBotCommandSystem;
@@ -401,6 +404,274 @@ class DiscordBotCommandSystemTest extends DbIntegrationTestCase
 
         $this->assertSame([self::SEEDED_DRUG_NAME, 'フルニトラゼパム'], $this->suggest(self::USER_ID, ''));
         $this->assertSame(['フルニトラゼパム'], $this->suggest(self::USER_ID, 'ニトラ'));
+    }
+
+    #[TestDox('FR-003: 履歴は打った人の記録だけを、登録の新しい順に出す')]
+    public function testFr003HistoryShowsOnlyOwnRecordsNewestFirst(): void
+    {
+        $this->record(self::USER_ID, 'フルニトラゼパム', 2.0, '2026-12-31 08:30', null);
+        $this->record(self::OTHER_USER_ID, self::SEEDED_DRUG_NAME, 99.0, '2026-12-31 09:00', 'ほかの人');
+        $this->record(self::USER_ID, self::SEEDED_DRUG_NAME, 10.0, '2026-12-30 22:00', '寝る前');
+
+        $text = $this->discordBotCommandSystem
+            ->describeMedicationHistoriesBySlashCommand(new UserId(self::USER_ID), null)
+            ->getRawValue();
+
+        $this->assertSame(
+            "12/30 22:00 ゾルピデム 10mg メモ: 寝る前\n12/31 08:30 フルニトラゼパム 2mg",
+            $text,
+        );
+    }
+
+    #[TestDox('FR-003: 件数を省くと新しい 5 件、指定するとその件数だけ出す')]
+    public function testFr003HistoryShowsFiveByDefaultAndTheGivenCountOtherwise(): void
+    {
+        foreach (range(1, 21) as $amount) {
+            $this->record(self::USER_ID, self::SEEDED_DRUG_NAME, (float)$amount, '2026-12-31 08:30', null);
+        }
+
+        $default = $this->historyLines(null);
+        $two = $this->historyLines(2);
+        $twenty = $this->historyLines(20);
+
+        $this->assertCount(5, $default);
+        $this->assertSame('12/31 08:30 ゾルピデム 21mg', $default[0]);
+        $this->assertSame('12/31 08:30 ゾルピデム 17mg', $default[4]);
+        $this->assertSame(['12/31 08:30 ゾルピデム 21mg', '12/31 08:30 ゾルピデム 20mg'], $two);
+        $this->assertCount(20, $twenty);
+        $this->assertSame('12/31 08:30 ゾルピデム 2mg', $twenty[19]);
+    }
+
+    #[TestDox('FR-003: 記録が 1 件も無い人には まだ記録がありません')]
+    public function testFr003HistorySaysThereIsNoRecordYet(): void
+    {
+        $this->record(self::OTHER_USER_ID, self::SEEDED_DRUG_NAME, 10.0, null, null);
+
+        $this->assertSame(
+            'まだ記録がありません',
+            $this->discordBotCommandSystem
+                ->describeMedicationHistoriesBySlashCommand(new UserId(self::USER_ID), null)
+                ->getRawValue(),
+        );
+    }
+
+    public function testFr003HistoryRejectsCountOutOfRange(): void
+    {
+        try {
+            $this->discordBotCommandSystem->describeMedicationHistoriesBySlashCommand(new UserId(self::USER_ID), 21);
+            $this->fail('範囲の外の件数で履歴を出した');
+        } catch (MedicationCommandException $e) {
+            $this->assertSame(MedicationCommandFailure::INVALID_HISTORY_COUNT, $e->getFailure());
+        }
+    }
+
+    #[TestDox('FR-004: 取り消しのメニューに出るのは、打った人の新しい 25 件だけ')]
+    public function testFr004UndoCandidatesAreTheLatestTwentyFiveOwnRecords(): void
+    {
+        $this->record(self::OTHER_USER_ID, self::SEEDED_DRUG_NAME, 99.0, '2026-12-31 09:00', 'ほかの人');
+
+        foreach (range(1, 26) as $amount) {
+            $this->record(self::USER_ID, self::SEEDED_DRUG_NAME, (float)$amount, '2026-12-31 08:30', 'メモ' . $amount);
+        }
+
+        $before = DB::table('medication_histories')->count();
+        $entries = $this->discordBotCommandSystem->getUndoCandidates(new UserId(self::USER_ID))->toArray();
+
+        $this->assertCount(25, $entries);
+        $this->assertSame($before, DB::table('medication_histories')->count());
+        $this->assertSame(
+            '12/31 08:30 ゾルピデム 26mg',
+            $this->entryAt($entries, 0)->getMenuLabel()->getRawValue(),
+        );
+        $this->assertSame('メモ26', $this->entryAt($entries, 0)->getMenuDescription()?->getRawValue());
+        $this->assertSame(
+            '12/31 08:30 ゾルピデム 2mg',
+            $this->entryAt($entries, 24)->getMenuLabel()->getRawValue(),
+        );
+
+        foreach ($entries as $entry) {
+            $this->assertInstanceOf(MedicationHistoryEntry::class, $entry);
+            $this->assertSame(self::USER_ID, $entry->getMedicationHistory()->getUserId()->getRawValue());
+            $this->assertDatabaseHas('medication_histories', [
+                'id' => (int)$entry->getMenuValue()->getRawValue(),
+                'user_id' => self::USER_ID,
+            ]);
+        }
+    }
+
+    #[TestDox('FR-004: 記録が 1 件も無い人のメニューは空')]
+    public function testFr004UndoCandidatesAreEmptyForAUserWithoutRecords(): void
+    {
+        $this->record(self::OTHER_USER_ID, self::SEEDED_DRUG_NAME, 10.0, null, null);
+
+        $this->assertTrue($this->discordBotCommandSystem->getUndoCandidates(new UserId(self::USER_ID))->isEmpty());
+    }
+
+    #[TestDox('FR-004: 選んだ記録だけが消え、消した中身が返る')]
+    public function testFr004UndoDeletesOnlyTheSelectedRecordAndDescribesIt(): void
+    {
+        $kept = $this->record(self::USER_ID, self::SEEDED_DRUG_NAME, 5.0, '2026-12-30 08:30', null);
+        $target = $this->record(self::USER_ID, self::SEEDED_DRUG_NAME, 10.0, '2026-12-31 08:30', '寝る前');
+        $before = DB::table('medication_histories')->count();
+
+        $text = $this->discordBotCommandSystem->undoMedicationBySlashCommand(
+            new UserId(self::USER_ID),
+            (string)$target->getMedicationHistory()->getId()->getRawValue(),
+        );
+
+        $this->assertSame("記録を消しました\n12/31 08:30 ゾルピデム 10mg\nメモ: 寝る前", $text->getRawValue());
+        $this->assertSame($before - 1, DB::table('medication_histories')->count());
+        $this->assertDatabaseMissing('medication_histories', [
+            'id' => $target->getMedicationHistory()->getId()->getRawValue(),
+        ]);
+        $this->assertDatabaseHas('medication_histories', [
+            'id' => $kept->getMedicationHistory()->getId()->getRawValue(),
+        ]);
+    }
+
+    #[TestDox('BR-BOT-005: メニューの値がほかの人の記録の id でも、その記録は消えない')]
+    public function testBrBot005UndoDoesNotDeleteAnotherUsersRecord(): void
+    {
+        $others = $this->record(self::OTHER_USER_ID, self::SEEDED_DRUG_NAME, 10.0, null, null);
+        $before = DB::table('medication_histories')->count();
+
+        try {
+            $this->discordBotCommandSystem->undoMedicationBySlashCommand(
+                new UserId(self::USER_ID),
+                (string)$others->getMedicationHistory()->getId()->getRawValue(),
+            );
+            $this->fail('ほかの人の記録を消した');
+        } catch (MedicationCommandException $e) {
+            $this->assertSame(MedicationCommandFailure::UNDO_TARGET_NOT_FOUND, $e->getFailure());
+            $this->assertSame('消す記録が見つかりません', $e->getMessage());
+        }
+
+        $this->assertSame($before, DB::table('medication_histories')->count());
+        $this->assertDatabaseHas('medication_histories', [
+            'id' => $others->getMedicationHistory()->getId()->getRawValue(),
+            'user_id' => self::OTHER_USER_ID,
+        ]);
+    }
+
+    #[TestDox('BR-BOT-005: 2 人がそれぞれ選ぶと、それぞれ自分が選んだ 1 件だけが消える')]
+    public function testBrBot005TwoUsersEachDeleteOnlyTheirOwnSelection(): void
+    {
+        $mine = $this->record(self::USER_ID, self::SEEDED_DRUG_NAME, 10.0, null, null);
+        $mineKept = $this->record(self::USER_ID, self::SEEDED_DRUG_NAME, 11.0, null, null);
+        $others = $this->record(self::OTHER_USER_ID, self::SEEDED_DRUG_NAME, 20.0, null, null);
+        $othersKept = $this->record(self::OTHER_USER_ID, self::SEEDED_DRUG_NAME, 21.0, null, null);
+        $before = DB::table('medication_histories')->count();
+
+        $this->discordBotCommandSystem->undoMedicationBySlashCommand(
+            new UserId(self::OTHER_USER_ID),
+            (string)$others->getMedicationHistory()->getId()->getRawValue(),
+        );
+        $this->discordBotCommandSystem->undoMedicationBySlashCommand(
+            new UserId(self::USER_ID),
+            (string)$mine->getMedicationHistory()->getId()->getRawValue(),
+        );
+
+        $this->assertSame($before - 2, DB::table('medication_histories')->count());
+        $this->assertDatabaseMissing('medication_histories', [
+            'id' => $mine->getMedicationHistory()->getId()->getRawValue(),
+        ]);
+        $this->assertDatabaseMissing('medication_histories', [
+            'id' => $others->getMedicationHistory()->getId()->getRawValue(),
+        ]);
+        $this->assertDatabaseHas('medication_histories', [
+            'id' => $mineKept->getMedicationHistory()->getId()->getRawValue(),
+        ]);
+        $this->assertDatabaseHas('medication_histories', [
+            'id' => $othersKept->getMedicationHistory()->getId()->getRawValue(),
+        ]);
+    }
+
+    #[TestDox('FR-004: 選んだ記録がもう無いときは、何も消さずに 消す記録が見つかりません')]
+    public function testFr004UndoOfARecordAlreadyDeletedDeletesNothing(): void
+    {
+        $target = $this->record(self::USER_ID, self::SEEDED_DRUG_NAME, 10.0, null, null);
+        $id = (string)$target->getMedicationHistory()->getId()->getRawValue();
+        $this->discordBotCommandSystem->undoMedicationBySlashCommand(new UserId(self::USER_ID), $id);
+        $before = DB::table('medication_histories')->count();
+
+        try {
+            $this->discordBotCommandSystem->undoMedicationBySlashCommand(new UserId(self::USER_ID), $id);
+            $this->fail('もう無い記録を消したことにした');
+        } catch (MedicationCommandException $e) {
+            $this->assertSame('消す記録が見つかりません', $e->getMessage());
+        }
+
+        $this->assertSame($before, DB::table('medication_histories')->count());
+    }
+
+    #[DataProvider('provideValueThatIsNotARecordId')]
+    public function testFr004UndoDeletesNothingForAValueThatIsNotARecordId(?string $value): void
+    {
+        $this->record(self::USER_ID, self::SEEDED_DRUG_NAME, 10.0, null, null);
+        $before = DB::table('medication_histories')->count();
+
+        try {
+            $this->discordBotCommandSystem->undoMedicationBySlashCommand(new UserId(self::USER_ID), $value);
+            $this->fail('記録の id でない値で消した');
+        } catch (MedicationCommandException $e) {
+            $this->assertSame(MedicationCommandFailure::UNDO_TARGET_NOT_FOUND, $e->getFailure());
+        }
+
+        $this->assertSame($before, DB::table('medication_histories')->count());
+    }
+
+    public static function provideValueThatIsNotARecordId(): array
+    {
+        return [
+            'nothing selected' => [null],
+            'not a number' => ['1 or 1=1'],
+            'zero' => ['0'],
+        ];
+    }
+
+    public function testFailureMessagesForHistoryAndUndoSayWhatDidNotWork(): void
+    {
+        $this->assertSame(
+            '履歴を出せませんでした。少し待ってからもう一度打ってください',
+            MedicationCommandFailure::HISTORY_UNAVAILABLE->getMessage()->getRawValue(),
+        );
+        $this->assertSame(
+            '取り消せませんでした。少し待ってからもう一度打ってください',
+            MedicationCommandFailure::UNDO_UNAVAILABLE->getMessage()->getRawValue(),
+        );
+    }
+
+    private function record(
+        int $userId,
+        string $drugName,
+        float $amount,
+        ?string $medicationDate,
+        ?string $note,
+    ): MedicationCommandResult {
+        return $this->discordBotCommandSystem->recordMedicationBySlashCommand(
+            new UserId($userId),
+            $drugName,
+            $amount,
+            $medicationDate,
+            $note,
+        );
+    }
+
+    private function historyLines(?int $count): array
+    {
+        return explode(
+            "\n",
+            $this->discordBotCommandSystem
+                ->describeMedicationHistoriesBySlashCommand(new UserId(self::USER_ID), $count)
+                ->getRawValue(),
+        );
+    }
+
+    private function entryAt(array $entries, int $index): MedicationHistoryEntry
+    {
+        $this->assertInstanceOf(MedicationHistoryEntry::class, $entries[$index]);
+
+        return $entries[$index];
     }
 
     private function fakeWikipediaTitle(string $title): void
