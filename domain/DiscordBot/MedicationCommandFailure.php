@@ -13,6 +13,7 @@ enum MedicationCommandFailure
     case INVALID_AMOUNT;
     case INVALID_MEDICATION_DATE;
     case NOTE_TOO_LONG;
+    case UNEXPECTED;
 
     public function getMessage(): RawString
     {
@@ -27,6 +28,7 @@ enum MedicationCommandFailure
             self::NOTE_TOO_LONG => new RawString(
                 'メモが長すぎます。' . SlashCommandOption::MAX_NOTE_LENGTH . ' 字までで書いてください'
             ),
+            self::UNEXPECTED => new RawString('記録できませんでした。少し待ってからもう一度打ってください'),
         };
     }
 }

@@ -25,6 +25,7 @@ use Domain\Channel\DiscordChannelId;
 use Domain\Common\RawString;
 use Domain\DiscordBot\BotCommand;
 use Domain\DiscordBot\MedicationCommandException;
+use Domain\DiscordBot\MedicationCommandFailure;
 use Domain\DiscordBot\SlashCommands\SlashCommand;
 use Domain\DiscordBot\SlashCommands\SlashCommandOption;
 use Domain\Drug\Drug;
@@ -316,6 +317,12 @@ class DiscordBotClient
             $interaction->respondWithMessage($message)->then(null, $this->logFailure(...));
         } catch (MedicationCommandException $e) {
             $interaction->respondWithMessage($e->getMessage(), true)->then(null, $this->logFailure(...));
+        } catch (\Throwable $e) {
+            $this->logFailure($e);
+            $interaction->respondWithMessage(
+                MedicationCommandFailure::UNEXPECTED->getMessage()->getRawValue(),
+                true,
+            )->then(null, $this->logFailure(...));
         }
     }
 
@@ -329,16 +336,25 @@ class DiscordBotClient
         }
 
         $choices = [];
-        $drugs = $this->discordBotCommandSystem->suggestDrugs(new UserId((int)$user->id), new RawString($keyword));
 
-        foreach ($drugs->toArray() as $drug) {
-            if ($drug instanceof Drug) {
-                $choices[] = Choice::new(
-                    $this->discord,
-                    $drug->getName()->getRawValue(),
-                    $drug->getName()->getRawValue(),
-                );
+        try {
+            $drugs = $this->discordBotCommandSystem->suggestDrugs(
+                new UserId((int)$user->id),
+                new RawString($keyword),
+            );
+
+            foreach ($drugs->toArray() as $drug) {
+                if ($drug instanceof Drug) {
+                    $choices[] = Choice::new(
+                        $this->discord,
+                        $drug->getName()->getRawValue(),
+                        $drug->getName()->getRawValue(),
+                    );
+                }
             }
+        } catch (\Throwable $e) {
+            $this->logFailure($e);
+            $choices = [];
         }
 
         $interaction->autoCompleteResult($choices)->then(null, $this->logFailure(...));
@@ -355,7 +371,14 @@ class DiscordBotClient
 
         $interaction->acknowledgeWithResponse()->then(function () use ($interaction, $user, $drugName): void {
             $drugRegisterHelper = new DrugRegisterHelper($this->discord, $user);
-            $drug = $this->discordBotCommandSystem->registerDrugByName(new DrugName($drugName));
+            $drug = null;
+
+            try {
+                $drug = $this->discordBotCommandSystem->registerDrugByName(new DrugName($drugName));
+            } catch (\Throwable $e) {
+                $this->logFailure($e);
+            }
+
             $embed = is_null($drug)
                 ? $drugRegisterHelper->convertIntoDiscordEmbedFailure()
                 : $drugRegisterHelper->convertInToDiscordEmbed($drug);

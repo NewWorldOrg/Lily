@@ -88,7 +88,7 @@ class DiscordBotCommandSystem
     public function registerDrugByName(DrugName $drugName): ?Drug
     {
         try {
-            $result = Http::withHeaders([
+            $result = Http::timeout(5)->withHeaders([
                 'User-Agent' => 'Lily/1.0 (https://github.com/NewWorldOrg/Lily)',
             ])->get(
                 $this->wikiApiUrl->getRawValue(),
