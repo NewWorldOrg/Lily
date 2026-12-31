@@ -26,7 +26,7 @@ class MedicationHistoryHelper
         $embed = new Embed($this->discord);
         $embed->setTitle($this->title);
         $embed->setDescription(
-            '<@'. $this->user->id . '>' . ' took '
+            '<@' . $this->user->id . '>' . ' took '
             . $drug->getName()->getRawValue()
             . ' '
             . $medicationHistory->getAmount()->toFloat()

@@ -4,7 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\DbIntegration\Infra\Discord;
 
+use Discord\Builders\MessageBuilder;
+use Discord\Discord;
+use Discord\Factory\Factory;
+use Discord\Helpers\Collection;
+use Discord\Parts\Channel\Channel;
+use Discord\Parts\Channel\Message;
+use Discord\Parts\User\User;
 use Domain\Common\RawString;
+use Domain\DiscordBot\CommandArgument\MedicationCommandArgument;
+use Domain\DiscordBot\CommandArgument\RegisterDrugCommandArgument;
 use Domain\DiscordBot\MedicationCommandException;
 use Domain\DiscordBot\MedicationCommandFailure;
 use Domain\DiscordBot\SlashCommands\SlashCommandOption;
@@ -21,7 +30,10 @@ use Illuminate\Support\Facades\Log;
 use Infra\Discord\DiscordBotCommandSystem;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\MockObject\Stub;
 use Tests\DbIntegration\DbIntegrationTestCase;
+
+use function React\Promise\resolve;
 
 class DiscordBotCommandSystemTest extends DbIntegrationTestCase
 {
@@ -29,6 +41,9 @@ class DiscordBotCommandSystemTest extends DbIntegrationTestCase
     private const SEEDED_DRUG_NAME = 'ゾルピデム';
 
     private DiscordBotCommandSystem $discordBotCommandSystem;
+    private Discord&Stub $discord;
+    private Message&Stub $message;
+    private array $sentMessages = [];
 
     public function setUp(): void
     {
@@ -38,6 +53,110 @@ class DiscordBotCommandSystemTest extends DbIntegrationTestCase
         Log::spy();
 
         $this->discordBotCommandSystem = $this->app->make(DiscordBotCommandSystem::class);
+
+        $this->discord = $this->createStub(Discord::class);
+        $this->discord->method('getFactory')->willReturn(new Factory($this->discord));
+        $this->discord->method('getCollectionClass')->willReturn(Collection::class);
+        $bot = new User($this->discord, ['id' => '9001', 'username' => 'bot', 'discriminator' => '0']);
+        $this->discord->method('__get')->willReturnCallback(fn (string $name) => $name === 'user' ? $bot : null);
+
+        $channel = $this->createStub(Channel::class);
+        $channel->method('sendMessage')->willReturnCallback(function (MessageBuilder $builder) {
+            $this->sentMessages[] = json_decode((string)json_encode($builder), true);
+
+            return resolve(null);
+        });
+        $author = new User(
+            $this->discord,
+            ['id' => (string)self::USER_ID, 'username' => 'tester', 'discriminator' => '0'],
+        );
+        $this->message = $this->createStub(Message::class);
+        $this->message->method('__get')->willReturnCallback(fn (string $name) => match ($name) {
+            'author' => $author,
+            'channel' => $channel,
+            default => null,
+        });
+    }
+
+    #[TestDox('FR-006: 文字の 薬物登録 は薬を 1 件作り、今と同じカードを 1 つ返す')]
+    public function testFr006MessageCommandRegistersDrugAndReplies(): void
+    {
+        $this->fakeWikipediaTitle('アセトアミノフェン');
+        $before = DB::table('drugs')->count();
+
+        $this->discordBotCommandSystem->registerDrug(
+            new RegisterDrugCommandArgument(['アセトアミノフェン']),
+            $this->discord,
+            $this->message,
+        );
+
+        $this->assertSame($before + 1, DB::table('drugs')->count());
+        $this->assertDatabaseHas('drugs', ['drug_name' => 'アセトアミノフェン']);
+        $this->assertCount(1, $this->sentMessages);
+        $this->assertSame('薬物登録', $this->sentMessages[0]['embeds'][0]['title']);
+        $this->assertSame('アセトアミノフェンを登録しました', $this->sentMessages[0]['embeds'][0]['description']);
+        $this->assertSame('tester', $this->sentMessages[0]['embeds'][0]['author']['name']);
+    }
+
+    #[TestDox('FR-006: 文字の 薬物登録 が失敗したら、今と同じ失敗のカードを返す')]
+    public function testFr006MessageCommandRepliesFailureWhenRegistrationFails(): void
+    {
+        Http::fake(['ja.wikipedia.org/*' => Http::response('', 500)]);
+
+        $this->discordBotCommandSystem->registerDrug(
+            new RegisterDrugCommandArgument(['アセトアミノフェン']),
+            $this->discord,
+            $this->message,
+        );
+
+        $this->assertDatabaseMissing('drugs', ['drug_name' => 'アセトアミノフェン']);
+        $this->assertCount(1, $this->sentMessages);
+        $this->assertSame('見てるんだぞ', $this->sentMessages[0]['embeds'][0]['description']);
+        $this->assertSame('薬物の登録に失敗しました', $this->sentMessages[0]['embeds'][0]['fields'][0]['value']);
+    }
+
+    #[TestDox('FR-006: 文字の のんだ は打った人の記録を 1 件作り、今と同じカードを 1 つ返す')]
+    public function testFr006MessageCommandRecordsMedicationAndReplies(): void
+    {
+        $before = DB::table('medication_histories')->count();
+
+        $this->discordBotCommandSystem->medication(
+            new MedicationCommandArgument([self::SEEDED_DRUG_NAME, '10', '2026-12-31 08:30']),
+            $this->discord,
+            $this->message,
+        );
+
+        $this->assertSame($before + 1, DB::table('medication_histories')->count());
+        $this->assertDatabaseHas('medication_histories', [
+            'user_id' => self::USER_ID,
+            'amount' => 10,
+            'medication_date' => '2026-12-31 08:30:00',
+            'note' => null,
+        ]);
+        $this->assertCount(1, $this->sentMessages);
+        $this->assertSame('のんだ', $this->sentMessages[0]['embeds'][0]['title']);
+        $this->assertSame(
+            '<@' . self::USER_ID . '> took ' . self::SEEDED_DRUG_NAME . ' 10mg at 2026/12/31 08:30:00',
+            $this->sentMessages[0]['embeds'][0]['description'],
+        );
+        $this->assertArrayNotHasKey('fields', $this->sentMessages[0]['embeds'][0]);
+    }
+
+    #[TestDox('FR-006: 文字の のんだ は登録の無い薬では記録せず、今と同じ失敗のカードを返す')]
+    public function testFr006MessageCommandRepliesFailureForUnregisteredDrug(): void
+    {
+        $before = DB::table('medication_histories')->count();
+
+        $this->discordBotCommandSystem->medication(
+            new MedicationCommandArgument(['ゾルピ', '10']),
+            $this->discord,
+            $this->message,
+        );
+
+        $this->assertSame($before, DB::table('medication_histories')->count());
+        $this->assertCount(1, $this->sentMessages);
+        $this->assertSame('飲むな', $this->sentMessages[0]['embeds'][0]['description']);
+        $this->assertSame('のめませんでした', $this->sentMessages[0]['embeds'][0]['fields'][0]['value']);
     }
 
     #[TestDox('FR-006: 薬物登録は Wikipedia の題で薬を 1 件作る')]
