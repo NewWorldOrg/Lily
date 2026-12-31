@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Infra\Discord;
 
-use Discord\Builders\CommandBuilder;
 use Discord\Builders\Components\Option;
 use Discord\Builders\Components\SelectMenu;
 use Discord\Builders\Components\SelectMenuOption;
@@ -13,17 +12,31 @@ use Discord\Builders\MessageBuilder;
 use Discord\Discord;
 use Discord\Exceptions\IntentException;
 use Discord\Helpers\Collection;
+use Discord\Parts\Application\Command\Choice;
 use Discord\Parts\Channel\Channel;
 use Discord\Parts\Channel\Message;
+use Discord\Parts\Interactions\ApplicationCommand;
+use Discord\Parts\Interactions\ApplicationCommandAutocomplete;
 use Discord\Parts\Interactions\Interaction;
+use Discord\Parts\Interactions\Request\Option as RequestOption;
 use Discord\WebSockets\Intents;
 use Domain\Channel\ChannelRepository;
 use Domain\Channel\DiscordChannelId;
+use Domain\Common\RawString;
 use Domain\DiscordBot\BotCommand;
+use Domain\DiscordBot\MedicationCommandException;
+use Domain\DiscordBot\MedicationCommandFailure;
 use Domain\DiscordBot\SlashCommands\SlashCommand;
+use Domain\DiscordBot\SlashCommands\SlashCommandOption;
+use Domain\Drug\Drug;
+use Domain\Drug\DrugName;
 use Domain\Exception\NotFoundException;
+use Domain\MedicationHistory\UserId;
 use Domain\Message\DiscordMessageId;
 use Domain\Message\MessageRepository;
+use Illuminate\Support\Facades\Log;
+use Infra\Discord\EmbedHelper\DrugRegisterHelper;
+use Infra\Discord\EmbedHelper\MedicationHistoryHelper;
 
 class DiscordBotClient
 {
@@ -33,6 +46,7 @@ class DiscordBotClient
         private readonly MessageRepository $messageRepository,
         private readonly MessageBackfill $messageBackfill,
         private readonly MessageSweep $messageSweep,
+        private readonly SlashCommandRegistrar $slashCommandRegistrar,
     ) {
     }
 
@@ -64,6 +78,23 @@ class DiscordBotClient
             'loadAllMembers' => true,
             'intents' => Intents::getDefaultIntents() | Intents::GUILD_MEMBERS |  Intents::MESSAGE_CONTENT,
         ]);
+
+        $this->discord->listenCommand(
+            SlashCommand::MEDICATION->getValue()->getRawValue(),
+            function (ApplicationCommand $interaction): void {
+                $this->medicationBySlashCommand($interaction);
+            },
+            function (ApplicationCommandAutocomplete $interaction, ?RequestOption $option): void {
+                $this->suggestDrugs($interaction, $option);
+            },
+        );
+
+        $this->discord->listenCommand(
+            SlashCommand::REGISTER_DRUG->getValue()->getRawValue(),
+            function (ApplicationCommand $interaction): void {
+                $this->registerDrugBySlashCommand($interaction);
+            },
+        );
 
         $this->discord->listenCommand(SlashCommand::CLEANUP_HISTORY->getValue()->getRawValue(), function (Interaction $interaction) {
             $channels = $interaction->guild->channels;
@@ -159,6 +190,7 @@ class DiscordBotClient
         });
 
         $this->discord->on('ready', function (Discord $discord) {
+            $this->slashCommandRegistrar->register($discord);
             $this->messageBackfill->run($discord);
 
             $discord->getLoop()->addPeriodicTimer(1, function () use ($discord) {
@@ -193,9 +225,7 @@ class DiscordBotClient
                         $this->message,
                     ),
                     $cmd->isMedication() => $this->discordBotCommandSystem->medication($args, $discord, $this->message),
-                    $cmd->isInitSlashCommands() => SlashCommand::toArray()->map(
-                        fn (SlashCommand $slashCommand) => $this->initSlashCommands($discord, $slashCommand)
-                    ),
+                    $cmd->isInitSlashCommands() => $this->slashCommandRegistrar->register($discord),
                 };
 
                 return true;
@@ -261,15 +291,127 @@ class DiscordBotClient
         return array_values($tokens);
     }
 
-    public function initSlashCommands(Discord $discord, SlashCommand $slashCommand): void
+    private function medicationBySlashCommand(ApplicationCommand $interaction): void
     {
-        $discord->application->commands->save(
-            $discord->application->commands->create(
-                CommandBuilder::new()
-                    ->setName($slashCommand->getValue()->getRawValue())
-                ->setDescription($slashCommand->getDescription()->getRawValue())->toArray()
-            )
-        );
+        $user = $interaction->user;
+
+        if (is_null($user)) {
+            return;
+        }
+
+        try {
+            $result = $this->discordBotCommandSystem->recordMedicationBySlashCommand(
+                new UserId((int)$user->id),
+                $this->stringOption($interaction, SlashCommandOption::DRUG),
+                $this->numberOption($interaction, SlashCommandOption::AMOUNT),
+                $this->stringOption($interaction, SlashCommandOption::MEDICATION_DATE),
+                $this->stringOption($interaction, SlashCommandOption::NOTE),
+            );
+            $message = MessageBuilder::new()->addEmbed(
+                (new MedicationHistoryHelper($this->discord, $user))->toMedicationHistoryCreatedEmbed(
+                    $result->getMedicationHistory(),
+                    $result->getDrug(),
+                ),
+            );
+
+            $interaction->respondWithMessage($message)->then(null, $this->logFailure(...));
+        } catch (MedicationCommandException $e) {
+            $interaction->respondWithMessage($e->getMessage(), true)->then(null, $this->logFailure(...));
+        } catch (\Throwable $e) {
+            $this->logFailure($e);
+            $interaction->respondWithMessage(
+                MedicationCommandFailure::UNEXPECTED->getMessage()->getRawValue(),
+                true,
+            )->then(null, $this->logFailure(...));
+        }
+    }
+
+    private function suggestDrugs(ApplicationCommandAutocomplete $interaction, ?RequestOption $option): void
+    {
+        $user = $interaction->user;
+        $keyword = $option?->value;
+
+        if (is_null($user) || !is_string($keyword)) {
+            return;
+        }
+
+        $choices = [];
+
+        try {
+            $drugs = $this->discordBotCommandSystem->suggestDrugs(
+                new UserId((int)$user->id),
+                new RawString($keyword),
+            );
+
+            foreach ($drugs->toArray() as $drug) {
+                if ($drug instanceof Drug) {
+                    $choices[] = Choice::new(
+                        $this->discord,
+                        $drug->getName()->getRawValue(),
+                        $drug->getName()->getRawValue(),
+                    );
+                }
+            }
+        } catch (\Throwable $e) {
+            $this->logFailure($e);
+            $choices = [];
+        }
+
+        $interaction->autoCompleteResult($choices)->then(null, $this->logFailure(...));
+    }
+
+    private function registerDrugBySlashCommand(ApplicationCommand $interaction): void
+    {
+        $user = $interaction->user;
+        $drugName = $this->stringOption($interaction, SlashCommandOption::DRUG_NAME);
+
+        if (is_null($user) || is_null($drugName)) {
+            return;
+        }
+
+        $interaction->acknowledgeWithResponse()->then(function () use ($interaction, $user, $drugName): void {
+            $drugRegisterHelper = new DrugRegisterHelper($this->discord, $user);
+            $drug = null;
+
+            try {
+                $drug = $this->discordBotCommandSystem->registerDrugByName(new DrugName($drugName));
+            } catch (\Throwable $e) {
+                $this->logFailure($e);
+            }
+
+            $embed = is_null($drug)
+                ? $drugRegisterHelper->convertIntoDiscordEmbedFailure()
+                : $drugRegisterHelper->convertInToDiscordEmbed($drug);
+
+            $interaction->updateOriginalResponse(MessageBuilder::new()->addEmbed($embed))
+                ->then(null, $this->logFailure(...));
+        })->then(null, $this->logFailure(...));
+    }
+
+    private function stringOption(ApplicationCommand $interaction, SlashCommandOption $option): ?string
+    {
+        $value = $this->findOption($interaction, $option)?->value;
+
+        return is_string($value) ? $value : null;
+    }
+
+    private function numberOption(ApplicationCommand $interaction, SlashCommandOption $option): ?float
+    {
+        $value = $this->findOption($interaction, $option)?->value;
+
+        return is_int($value) || is_float($value) ? (float)$value : null;
+    }
+
+    private function findOption(ApplicationCommand $interaction, SlashCommandOption $option): ?RequestOption
+    {
+        $found = $interaction->data->options?->get('name', $option->value);
+
+        return $found instanceof RequestOption ? $found : null;
+    }
+
+    private function logFailure(\Throwable $e): void
+    {
+        Log::error('スラッシュコマンドの返事に失敗しました: ' . $e->getMessage());
     }
 
     /**

@@ -30,12 +30,13 @@ class MedicationHistoryDomainService
         DrugId $drugId,
         Amount $amount,
         ?MedicationDate $medicationDate,
+        MedicationNote $note = new MedicationNote(null),
     ): MedicationHistory {
         if (is_null($medicationDate)) {
             $medicationDate = MedicationDate::now();
         }
 
-        return $this->medicationHistoryRepository->create($userId, $drugId, $amount, $medicationDate);
+        return $this->medicationHistoryRepository->create($userId, $drugId, $amount, $medicationDate, $note);
     }
 
     public function update(MedicationHistory $medicationHistory): MedicationHistory

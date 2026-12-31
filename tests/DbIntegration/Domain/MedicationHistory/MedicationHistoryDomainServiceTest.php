@@ -8,6 +8,7 @@ use Domain\Drug\DrugId;
 use Domain\MedicationHistory\Amount;
 use Domain\MedicationHistory\MedicationDate;
 use Domain\MedicationHistory\MedicationHistoryDomainService;
+use Domain\MedicationHistory\MedicationNote;
 use Domain\MedicationHistory\UserId;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DbIntegration\DbIntegrationTestCase;
@@ -38,6 +39,39 @@ class MedicationHistoryDomainServiceTest extends DbIntegrationTestCase
         }
 
         $this->assertTrue($result->getMedicationDate()->isEqual($medicationDate));
+    }
+
+    public function testCreateSavesNote(): void
+    {
+        $result = $this->medicationHistoryDomainService->create(
+            new UserId(930316),
+            new DrugId(1),
+            new Amount(2),
+            MedicationDate::forStringTime('2025-03-16 03:16:05'),
+            new MedicationNote('寝る前'),
+        );
+
+        $this->assertSame('寝る前', $result->getNote()->getRawValue());
+        $this->assertDatabaseHas('medication_histories', [
+            'id' => $result->getId()->getRawValue(),
+            'note' => '寝る前',
+        ]);
+    }
+
+    public function testCreateWithoutNoteLeavesNoteEmpty(): void
+    {
+        $result = $this->medicationHistoryDomainService->create(
+            new UserId(930316),
+            new DrugId(1),
+            new Amount(2),
+            MedicationDate::forStringTime('2025-03-16 03:16:05'),
+        );
+
+        $this->assertNull($result->getNote()->getRawValue());
+        $this->assertDatabaseHas('medication_histories', [
+            'id' => $result->getId()->getRawValue(),
+            'note' => null,
+        ]);
     }
 
     public static function provideCreate(): array

@@ -6,6 +6,8 @@ namespace Infra\EloquentRepository;
 
 use Domain\Common\OrderKey;
 use Domain\Common\Paginator\Paginate;
+use Domain\Common\RawString;
+use Domain\DiscordBot\SlashCommands\SlashCommandOption;
 use Domain\Drug\Drug;
 use Domain\Drug\DrugCount;
 use Domain\Drug\DrugId;
@@ -16,8 +18,10 @@ use Domain\Drug\DrugRepository as DrugRepositoryInterface;
 use Domain\Drug\DrugUrl;
 use Domain\Exception\LogicException;
 use Domain\Exception\NotFoundException;
+use Domain\MedicationHistory\UserId;
 use Illuminate\Database\Eloquent\Collection;
 use Infra\EloquentModels\Drug as DrugModel;
+use Infra\EloquentModels\MedicationHistory as MedicationHistoryModel;
 
 class DrugRepository implements DrugRepositoryInterface
 {
@@ -69,6 +73,28 @@ class DrugRepository implements DrugRepositoryInterface
             ->offset($paginate->offset()->getRawValue());
 
         $collection = $builder->get();
+
+        return new DrugList($collection->map(function (DrugModel $model) {
+            return $model->toDomain();
+        })->toArray());
+    }
+
+    public function getSuggestionList(UserId $userId, RawString $keyword): DrugList
+    {
+        $takenCount = MedicationHistoryModel::query()
+            ->selectRaw('count(*)')
+            ->whereColumn('medication_histories.drug_id', 'drugs.id')
+            ->where('medication_histories.user_id', $userId->getRawValue());
+
+        $collection = DrugModel::query()
+            ->select('drugs.*')
+            ->selectSub($takenCount, 'taken_count')
+            ->where('drug_name', 'like', '%' . addcslashes($keyword->getRawValue(), '\\%_') . '%')
+            ->whereRaw('char_length(drug_name) <= ?', [SlashCommandOption::MAX_CHOICE_LENGTH])
+            ->orderByDesc('taken_count')
+            ->orderBy('drug_name')
+            ->limit(SlashCommandOption::MAX_CHOICE_COUNT)
+            ->get();
 
         return new DrugList($collection->map(function (DrugModel $model) {
             return $model->toDomain();

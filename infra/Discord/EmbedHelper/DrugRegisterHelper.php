@@ -5,27 +5,27 @@ declare(strict_types=1);
 namespace Infra\Discord\EmbedHelper;
 
 use Discord\Discord;
-use Discord\Parts\Channel\Message;
 use Discord\Parts\Embed\Embed;
+use Discord\Parts\User\User;
 use Domain\Drug\Drug;
 
 class DrugRegisterHelper
 {
     private string $title = '薬物登録';
 
-    public function __construct(private readonly Discord $discord, private readonly Message $message)
+    public function __construct(private readonly Discord $discord, private readonly User $user)
     {
     }
 
     public function convertInToDiscordEmbed(Drug $drug): Embed
     {
-        $userAvatar = $this->message->author->getAvatarAttribute('png');
+        $userAvatar = $this->user->getAvatarAttribute('png');
         $botAvatar = $this->discord->user->getAvatarAttribute('png');
         $embed = new Embed($this->discord);
         $embed->setTitle($this->title);
         $embed->setDescription($drug->getName()->getRawValue() . 'を登録しました');
         $embed->setColor('#eac645');
-        $embed->setAuthor($this->message->author->username, $userAvatar);
+        $embed->setAuthor($this->user->username, $userAvatar);
         $embed->setThumbnail($botAvatar);
         $embed->setFooter('NewWorldMilitaryAdviser');
 
