@@ -26,6 +26,8 @@ use Domain\Common\RawString;
 use Domain\DiscordBot\BotCommand;
 use Domain\DiscordBot\MedicationCommandException;
 use Domain\DiscordBot\MedicationCommandFailure;
+use Domain\DiscordBot\MedicationHistoryEntry;
+use Domain\DiscordBot\MedicationHistoryEntryList;
 use Domain\DiscordBot\SlashCommands\SlashCommand;
 use Domain\DiscordBot\SlashCommands\SlashCommandOption;
 use Domain\Drug\Drug;
@@ -40,6 +42,9 @@ use Infra\Discord\EmbedHelper\MedicationHistoryHelper;
 
 class DiscordBotClient
 {
+    private const string UNDO_MENU_PLACEHOLDER = '消す記録を選んでください';
+    private const int UNDO_MENU_LIFETIME_SECONDS = 900;
+
     public function __construct(
         private readonly DiscordBotCommandSystem $discordBotCommandSystem,
         private readonly ChannelRepository $channelRepository,
@@ -93,6 +98,20 @@ class DiscordBotClient
             SlashCommand::REGISTER_DRUG->getValue()->getRawValue(),
             function (ApplicationCommand $interaction): void {
                 $this->registerDrugBySlashCommand($interaction);
+            },
+        );
+
+        $this->discord->listenCommand(
+            SlashCommand::HISTORY->getValue()->getRawValue(),
+            function (ApplicationCommand $interaction): void {
+                $this->historyBySlashCommand($interaction);
+            },
+        );
+
+        $this->discord->listenCommand(
+            SlashCommand::UNDO->getValue()->getRawValue(),
+            function (ApplicationCommand $interaction): void {
+                $this->undoBySlashCommand($interaction);
             },
         );
 
@@ -386,6 +405,133 @@ class DiscordBotClient
             $interaction->updateOriginalResponse(MessageBuilder::new()->addEmbed($embed))
                 ->then(null, $this->logFailure(...));
         })->then(null, $this->logFailure(...));
+    }
+
+    private function historyBySlashCommand(ApplicationCommand $interaction): void
+    {
+        $user = $interaction->user;
+
+        if (is_null($user)) {
+            return;
+        }
+
+        try {
+            $reply = $this->discordBotCommandSystem->describeMedicationHistoriesBySlashCommand(
+                new UserId((int)$user->id),
+                $this->integerOption($interaction, SlashCommandOption::COUNT),
+            )->getRawValue();
+        } catch (MedicationCommandException $e) {
+            $reply = $e->getMessage();
+        } catch (\Throwable $e) {
+            $this->logFailure($e);
+            $reply = MedicationCommandFailure::HISTORY_UNAVAILABLE->getMessage()->getRawValue();
+        }
+
+        $interaction->respondWithMessage($reply, true)->then(null, $this->logFailure(...));
+    }
+
+    private function undoBySlashCommand(ApplicationCommand $interaction): void
+    {
+        $user = $interaction->user;
+
+        if (is_null($user)) {
+            return;
+        }
+
+        try {
+            $message = $this->toUndoMenuMessage(
+                $this->discordBotCommandSystem->getUndoCandidates(new UserId((int)$user->id)),
+            );
+        } catch (\Throwable $e) {
+            $this->logFailure($e);
+            $message = MessageBuilder::new()->setContent(
+                MedicationCommandFailure::UNDO_UNAVAILABLE->getMessage()->getRawValue(),
+            );
+        }
+
+        $interaction->respondWithMessage($message, true)->then(null, $this->logFailure(...));
+    }
+
+    private function toUndoMenuMessage(MedicationHistoryEntryList $entries): MessageBuilder
+    {
+        if ($entries->isEmpty()) {
+            return MessageBuilder::new()->setContent(MedicationHistoryEntryList::EMPTY_MESSAGE);
+        }
+
+        $selectMenu = StringSelect::new();
+        $selectMenu
+            ->setPlaceholder(self::UNDO_MENU_PLACEHOLDER)
+            ->setMinValues(1)
+            ->setMaxValues(1);
+
+        foreach ($entries->toArray() as $entry) {
+            if ($entry instanceof MedicationHistoryEntry) {
+                $selectMenu->addOption($this->toUndoMenuOption($entry));
+            }
+        }
+
+        $message = MessageBuilder::new()->addComponent($selectMenu);
+
+        $selectMenu->setListener(
+            function (Interaction $interaction): void {
+                $this->undoSelectedMedication($interaction);
+            },
+            $this->discord,
+            true,
+            self::UNDO_MENU_LIFETIME_SECONDS,
+        );
+
+        return $message;
+    }
+
+    private function toUndoMenuOption(MedicationHistoryEntry $entry): SelectMenuOption
+    {
+        $option = new SelectMenuOption(
+            $entry->getMenuLabel()->getRawValue(),
+            $entry->getMenuValue()->getRawValue(),
+        );
+        $option->setDescription($entry->getMenuDescription()?->getRawValue());
+
+        return $option;
+    }
+
+    private function undoSelectedMedication(Interaction $interaction): void
+    {
+        $user = $interaction->user;
+
+        if (is_null($user)) {
+            return;
+        }
+
+        try {
+            $reply = $this->discordBotCommandSystem->undoMedicationBySlashCommand(
+                new UserId((int)$user->id),
+                $this->selectedValue($interaction),
+            )->getRawValue();
+        } catch (MedicationCommandException $e) {
+            $reply = $e->getMessage();
+        } catch (\Throwable $e) {
+            $this->logFailure($e);
+            $reply = MedicationCommandFailure::UNDO_UNAVAILABLE->getMessage()->getRawValue();
+        }
+
+        $interaction->updateMessage(MessageBuilder::new()->setContent($reply)->setComponents([]))
+            ->then(null, $this->logFailure(...));
+    }
+
+    private function selectedValue(Interaction $interaction): ?string
+    {
+        $values = $interaction->data?->values;
+        $value = is_array($values) ? ($values[0] ?? null) : null;
+
+        return is_string($value) ? $value : null;
+    }
+
+    private function integerOption(ApplicationCommand $interaction, SlashCommandOption $option): ?int
+    {
+        $value = $this->findOption($interaction, $option)?->value;
+
+        return is_int($value) ? $value : null;
     }
 
     private function stringOption(ApplicationCommand $interaction, SlashCommandOption $option): ?string

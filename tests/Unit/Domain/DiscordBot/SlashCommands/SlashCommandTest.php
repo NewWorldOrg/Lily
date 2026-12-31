@@ -15,15 +15,18 @@ class SlashCommandTest extends TestCase
 {
     private const NAME_PATTERN = '/^[-_\x{02BC}\p{L}\p{N}\p{sc=Deva}\p{sc=Thai}]{1,32}$/u';
 
-    #[TestDox('FR-005: 登録するコマンドは のんだ・薬物登録・cleanup-history・register-channel の 4 つ')]
-    public function testFr005RegistersFourCommands(): void
+    #[TestDox('FR-005: 登録するコマンドは のんだ・薬物登録・履歴・取り消し・cleanup-history・register-channel の 6 つ')]
+    public function testFr005RegistersSixCommands(): void
     {
         $names = array_map(
             fn (SlashCommand $slashCommand) => $slashCommand->getValue()->getRawValue(),
             SlashCommand::toArray()->toArray(),
         );
 
-        $this->assertSame(['のんだ', '薬物登録', 'cleanup-history', 'register-channel'], $names);
+        $this->assertSame(
+            ['のんだ', '薬物登録', '履歴', '取り消し', 'cleanup-history', 'register-channel'],
+            $names,
+        );
     }
 
     #[TestDox('FR-001: のんだ の引数は 薬・量・日時・メモ の順で、薬と量だけが必須')]
@@ -84,6 +87,24 @@ class SlashCommandTest extends TestCase
         $this->assertSame('名前', SlashCommandOption::DRUG_NAME->getName()->getRawValue());
         $this->assertTrue(SlashCommandOption::DRUG_NAME->isRequired());
         $this->assertSame(SlashCommandOptionType::STRING, SlashCommandOption::DRUG_NAME->getType());
+    }
+
+    #[TestDox('FR-003: 履歴 の引数は省略できる 件数 だけで、1 から 20 までの整数')]
+    public function testFr003HistoryOptions(): void
+    {
+        $this->assertSame([SlashCommandOption::COUNT], SlashCommand::HISTORY->getOptions()->toArray());
+        $this->assertSame('件数', SlashCommandOption::COUNT->getName()->getRawValue());
+        $this->assertFalse(SlashCommandOption::COUNT->isRequired());
+        $this->assertSame(SlashCommandOptionType::INTEGER, SlashCommandOption::COUNT->getType());
+        $this->assertSame(1.0, SlashCommandOption::COUNT->getMinValue());
+        $this->assertSame(20.0, SlashCommandOption::COUNT->getMaxValue());
+        $this->assertSame(5, SlashCommandOption::DEFAULT_HISTORY_COUNT);
+    }
+
+    #[TestDox('FR-004: 取り消し に引数は無い')]
+    public function testFr004UndoHasNoOptions(): void
+    {
+        $this->assertTrue(SlashCommand::UNDO->getOptions()->isEmpty());
     }
 
     #[DataProvider('provideCommandWithoutOptions')]
