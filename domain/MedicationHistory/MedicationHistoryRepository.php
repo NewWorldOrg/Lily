@@ -21,6 +21,7 @@ interface MedicationHistoryRepository
         DrugId $drugId,
         Amount $amount,
         MedicationDate $medicationDate,
+        MedicationNote $note,
     ): MedicationHistory;
     public function update(MedicationHistory $medicationHistory): MedicationHistory;
     public function delete(MedicationHistoryId $id): RawPositiveInteger;

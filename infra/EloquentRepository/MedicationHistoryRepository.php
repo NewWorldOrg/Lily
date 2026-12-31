@@ -17,6 +17,7 @@ use Domain\MedicationHistory\MedicationHistoryCount;
 use Domain\MedicationHistory\MedicationHistoryId;
 use Domain\MedicationHistory\MedicationHistoryList;
 use Domain\MedicationHistory\MedicationHistoryRepository as MedicationHistoryRepositoryInterface;
+use Domain\MedicationHistory\MedicationNote;
 use Domain\MedicationHistory\UserId;
 use Infra\EloquentModels\MedicationHistory as MedicationHistoryModel;
 
@@ -90,6 +91,7 @@ class MedicationHistoryRepository implements MedicationHistoryRepositoryInterfac
         DrugId $drugId,
         Amount $amount,
         MedicationDate $medicationDate,
+        MedicationNote $note,
     ): MedicationHistory {
         $model = new MedicationHistoryModel();
 
@@ -97,6 +99,7 @@ class MedicationHistoryRepository implements MedicationHistoryRepositoryInterfac
         $model->drug_id = $drugId->getRawValue();
         $model->amount = $amount->getRawValue();
         $model->medication_date = $medicationDate->getSqlTimeStamp();
+        $model->note = $note->getRawValue();
 
         $model->save();
 
