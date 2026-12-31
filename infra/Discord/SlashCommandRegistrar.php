@@ -51,6 +51,7 @@ class SlashCommandRegistrar
             ->setType(match ($option->getType()) {
                 SlashCommandOptionType::STRING => Option::STRING,
                 SlashCommandOptionType::NUMBER => Option::NUMBER,
+                SlashCommandOptionType::INTEGER => Option::INTEGER,
             })
             ->setName($option->getName()->getRawValue())
             ->setDescription($option->getDescription()->getRawValue())
@@ -61,11 +62,11 @@ class SlashCommandRegistrar
         }
 
         if (!is_null($option->getMinValue())) {
-            $discordOption->setMinValue($option->getMinValue());
+            $discordOption->setMinValue($this->toDiscordNumber($option, $option->getMinValue()));
         }
 
         if (!is_null($option->getMaxValue())) {
-            $discordOption->setMaxValue($option->getMaxValue());
+            $discordOption->setMaxValue($this->toDiscordNumber($option, $option->getMaxValue()));
         }
 
         if (!is_null($option->getMaxLength())) {
@@ -73,5 +74,10 @@ class SlashCommandRegistrar
         }
 
         return $discordOption;
+    }
+
+    private function toDiscordNumber(SlashCommandOption $option, float $value): int|float
+    {
+        return $option->getType() === SlashCommandOptionType::INTEGER ? (int)$value : $value;
     }
 }

@@ -21,6 +21,7 @@ use Tests\TestCase;
 class SlashCommandRegistrarTest extends TestCase
 {
     private const TYPE_STRING = 3;
+    private const TYPE_INTEGER = 4;
     private const TYPE_NUMBER = 10;
 
     private Discord&Stub $discord;
@@ -59,14 +60,14 @@ class SlashCommandRegistrarTest extends TestCase
         $this->slashCommandRegistrar = new SlashCommandRegistrar();
     }
 
-    #[TestDox('FR-005: 4 つのコマンドの定義を 1 回の要求でまとめて登録する')]
+    #[TestDox('FR-005: 6 つのコマンドの定義を 1 回の要求でまとめて登録する')]
     public function testFr005RegistersAllCommandsInOneRequest(): void
     {
         $this->slashCommandRegistrar->register($this->discord);
 
         $this->assertCount(1, $this->overwrites);
         $this->assertSame(
-            ['のんだ', '薬物登録', 'cleanup-history', 'register-channel'],
+            ['のんだ', '薬物登録', '履歴', '取り消し', 'cleanup-history', 'register-channel'],
             array_map(fn (CommandBuilder $builder) => $builder->jsonSerialize()['name'], $this->overwrites[0]),
         );
     }
@@ -144,6 +145,41 @@ class SlashCommandRegistrarTest extends TestCase
             ],
             $this->withoutUnsetFields($payload['options']),
         );
+    }
+
+    #[TestDox('FR-003: 履歴 の定義は、省略できる整数の 件数(1 から 20)を Discord の形で持つ')]
+    public function testFr003HistoryCommandPayload(): void
+    {
+        $payload = $this->slashCommandRegistrar
+            ->toCommandBuilder($this->discord, SlashCommand::HISTORY)
+            ->jsonSerialize();
+        $options = json_decode((string)json_encode($payload['options']), true);
+
+        $this->assertSame('履歴', $payload['name']);
+        $this->assertSame(
+            [
+                [
+                    'type' => self::TYPE_INTEGER,
+                    'name' => '件数',
+                    'description' => SlashCommandOption::COUNT->getDescription()->getRawValue(),
+                    'required' => false,
+                    'min_value' => 1,
+                    'max_value' => 20,
+                ],
+            ],
+            $this->withoutUnsetFields($options),
+        );
+    }
+
+    #[TestDox('FR-004: 取り消し の定義に引数は無い')]
+    public function testFr004UndoCommandPayload(): void
+    {
+        $payload = $this->slashCommandRegistrar
+            ->toCommandBuilder($this->discord, SlashCommand::UNDO)
+            ->jsonSerialize();
+
+        $this->assertSame('取り消し', $payload['name']);
+        $this->assertArrayNotHasKey('options', $payload);
     }
 
     public function testChannelCommandsKeepTheirDefinitions(): void

@@ -6,14 +6,20 @@ namespace Infra\Discord;
 
 use Discord\Discord;
 use Discord\Parts\Channel\Message;
+use Domain\Common\Paginator\Paginate;
 use Domain\Common\RawString;
 use Domain\DiscordBot\CommandArgument\MedicationCommandArgument;
+use Domain\DiscordBot\CommandArgument\MedicationHistorySlashCommandArgument;
 use Domain\DiscordBot\CommandArgument\MedicationSlashCommandArgument;
 use Domain\DiscordBot\CommandArgument\RegisterDrugCommandArgument;
+use Domain\DiscordBot\CommandArgument\UndoMedicationSlashCommandArgument;
 use Domain\DiscordBot\MedicationCommandException;
 use Domain\DiscordBot\MedicationCommandFailure;
 use Domain\DiscordBot\MedicationCommandResult;
+use Domain\DiscordBot\MedicationHistoryEntry;
+use Domain\DiscordBot\MedicationHistoryEntryList;
 use Domain\Drug\Drug;
+use Domain\Drug\DrugHashMap;
 use Domain\Drug\DrugList;
 use Domain\Drug\DrugName;
 use Domain\Drug\DrugNote;
@@ -23,6 +29,7 @@ use Domain\Exception\InvalidArgumentException;
 use Domain\Exception\NotFoundException;
 use Domain\MedicationHistory\Amount;
 use Domain\MedicationHistory\MedicationDate;
+use Domain\MedicationHistory\MedicationHistory;
 use Domain\MedicationHistory\MedicationHistoryDomainService;
 use Domain\MedicationHistory\MedicationNote;
 use Domain\MedicationHistory\UserId;
@@ -203,6 +210,40 @@ class DiscordBotCommandSystem
         return $this->drugRepository->getSuggestionList($userId, $keyword);
     }
 
+    public function describeMedicationHistoriesBySlashCommand(UserId $userId, ?int $count): RawString
+    {
+        $args = MedicationHistorySlashCommandArgument::fromOptionValues($count);
+
+        return $this->getLatestEntries($userId, $args->getCount())->getHistoryText();
+    }
+
+    public function getUndoCandidates(UserId $userId): MedicationHistoryEntryList
+    {
+        return $this->getLatestEntries($userId, MedicationHistoryEntryList::MAX_MENU_CHOICE_COUNT);
+    }
+
+    public function undoMedicationBySlashCommand(UserId $userId, ?string $selectedValue): RawString
+    {
+        $args = UndoMedicationSlashCommandArgument::fromSelectedValue($selectedValue);
+
+        try {
+            $medicationHistory = $this->medicationHistoryDomainService->getOwn(
+                $userId,
+                $args->getMedicationHistoryId(),
+            );
+            $entry = new MedicationHistoryEntry(
+                $medicationHistory,
+                $this->drugRepository->get($medicationHistory->getDrugId()),
+            );
+
+            $this->medicationHistoryDomainService->deleteOwn($userId, $args->getMedicationHistoryId());
+        } catch (NotFoundException) {
+            throw new MedicationCommandException(MedicationCommandFailure::UNDO_TARGET_NOT_FOUND);
+        }
+
+        return $entry->getDeletedText();
+    }
+
     public function commandNotFound(Discord $discord, Message $message): void
     {
         $this->messageSender = new MessageSender();
@@ -211,6 +252,37 @@ class DiscordBotCommandSystem
         $embed = $commandNotFoundHelper->convertIntoDiscordEmbed();
 
         $this->messageSender->sendEmbed($message, $embed);
+    }
+
+    private function getLatestEntries(UserId $userId, int $count): MedicationHistoryEntryList
+    {
+        $medicationHistories = $this->medicationHistoryDomainService->getPaginateByUserId(
+            Paginate::make(1, $count),
+            $userId,
+        );
+        $drugs = new DrugHashMap($this->drugRepository->getDrugs());
+        $entries = [];
+
+        foreach ($medicationHistories->toArray() as $medicationHistory) {
+            $entry = $this->toEntry($medicationHistory, $drugs);
+
+            if (!is_null($entry)) {
+                $entries[] = $entry;
+            }
+        }
+
+        return new MedicationHistoryEntryList($entries);
+    }
+
+    private function toEntry(mixed $medicationHistory, DrugHashMap $drugs): ?MedicationHistoryEntry
+    {
+        if (!$medicationHistory instanceof MedicationHistory) {
+            return null;
+        }
+
+        $drug = $drugs->get((string)$medicationHistory->getDrugId()->getRawValue());
+
+        return $drug instanceof Drug ? new MedicationHistoryEntry($medicationHistory, $drug) : null;
     }
 
     private function resolveDrugName(DrugName $drugName, mixed $pages): DrugName

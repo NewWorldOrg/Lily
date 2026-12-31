@@ -14,6 +14,10 @@ enum MedicationCommandFailure
     case INVALID_MEDICATION_DATE;
     case NOTE_TOO_LONG;
     case UNEXPECTED;
+    case INVALID_HISTORY_COUNT;
+    case HISTORY_UNAVAILABLE;
+    case UNDO_TARGET_NOT_FOUND;
+    case UNDO_UNAVAILABLE;
 
     public function getMessage(): RawString
     {
@@ -29,6 +33,13 @@ enum MedicationCommandFailure
                 'メモが長すぎます。' . SlashCommandOption::MAX_NOTE_LENGTH . ' 字までで書いてください'
             ),
             self::UNEXPECTED => new RawString('記録できませんでした。少し待ってからもう一度打ってください'),
+            self::INVALID_HISTORY_COUNT => new RawString(
+                '件数が読めません。' . SlashCommandOption::MIN_HISTORY_COUNT . ' から '
+                . SlashCommandOption::MAX_HISTORY_COUNT . ' までの数で書いてください'
+            ),
+            self::HISTORY_UNAVAILABLE => new RawString('履歴を出せませんでした。少し待ってからもう一度打ってください'),
+            self::UNDO_TARGET_NOT_FOUND => new RawString('消す記録が見つかりません'),
+            self::UNDO_UNAVAILABLE => new RawString('取り消せませんでした。少し待ってからもう一度打ってください'),
         };
     }
 }

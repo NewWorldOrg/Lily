@@ -8,4 +8,5 @@ enum SlashCommandOptionType
 {
     case STRING;
     case NUMBER;
+    case INTEGER;
 }
