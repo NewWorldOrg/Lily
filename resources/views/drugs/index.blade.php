@@ -30,9 +30,11 @@
                 <td>{{ $item->getId() }}</td>
                 <td>{{ $item->getName() }}</td>
                 <td>
-                    <a href="{{ $item->getUrl() }}" target="_blank" rel="noopener noreferrer">
-                        {{ mb_substr($item->getUrl(), 0, 40) }}
-                    </a>
+                    @if ($item->getUrl()->getRawValue() !== '')
+                        <a href="{{ $item->getUrl() }}" target="_blank" rel="noopener noreferrer">
+                            {{ mb_substr($item->getUrl(), 0, 40) }}
+                        </a>
+                    @endif
                 </td>
                 <td class="td-actions text-right">
                     <a href="{{ route('admin.drugs.edit', $item->getId()) }}" class="btn btn-success btn-round" rel="tooltip" data-placement="bottom" title="Edit">

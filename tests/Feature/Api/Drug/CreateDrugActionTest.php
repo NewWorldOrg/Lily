@@ -19,4 +19,19 @@ class CreateDrugActionTest extends FeatureTestCase
 
         $this->post($this->targetApi, $params)->assertOk();
     }
+
+    public function testInvokeWithoutUrl(): void
+    {
+        $this->post($this->targetApi, ['drug_name' => 'URLなしの薬', 'url' => ''])->assertOk();
+
+        $this->assertDatabaseHas('drugs', ['drug_name' => 'URLなしの薬', 'url' => '']);
+        $this->get($this->targetApi)->assertOk();
+    }
+
+    public function testInvokeWithInvalidUrl(): void
+    {
+        $this->postJson($this->targetApi, ['drug_name' => 'URLが不正な薬', 'url' => 'abc'])->assertStatus(422);
+
+        $this->assertDatabaseMissing('drugs', ['drug_name' => 'URLが不正な薬']);
+    }
 }
