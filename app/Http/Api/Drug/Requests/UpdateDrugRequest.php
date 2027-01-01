@@ -15,7 +15,7 @@ use OpenApi\Attributes\Schema;
     schema: 'update_drug_request',
     properties: [
         new Property(property: 'drug_name', type: 'string'),
-        new Property(property: 'url', type: 'string'),
+        new Property(property: 'url', type: 'string', nullable: true),
         new Property(property: 'note', type: 'string', nullable: true),
     ]
 )]
@@ -30,7 +30,7 @@ class UpdateDrugRequest extends ApiRequest
     {
         return [
             'drug_name' => 'required|string|max:255',
-            'url' => 'required|url',
+            'url' => 'nullable|url',
             'note' => 'nullable|string',
         ];
     }
@@ -42,7 +42,7 @@ class UpdateDrugRequest extends ApiRequest
 
     public function getUrl(): DrugUrl
     {
-        return new DrugUrl($this->input('url'));
+        return new DrugUrl($this->input('url') ?? '');
     }
 
     public function getNote(): DrugNote
